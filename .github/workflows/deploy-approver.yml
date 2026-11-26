@@ -3,9 +3,8 @@ name: Deploy approver Lambda
 on:
   push:
     branches: [main]
-    paths:
-      - infra/approver/**
-      - .github/workflows/deploy-approver.yml
+    paths-ignore:
+      - "**.md"
   workflow_dispatch:
 
 permissions:
@@ -22,9 +21,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    defaults:
-      run:
-        working-directory: infra/approver
     env:
       APPROVER_SECRET_ARN: ${{ vars.APPROVER_SECRET_ARN }}
       APPROVER_SENDER_EMAIL: ${{ vars.APPROVER_SENDER_EMAIL }}
@@ -40,7 +36,6 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: infra/approver/package-lock.json
 
       - name: Install
         run: npm ci
