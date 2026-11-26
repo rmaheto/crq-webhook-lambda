@@ -1,23 +1,30 @@
 name: Deploy approver Lambda
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy to
+        type: choice
+        options:
+          - dev
+          - uat
+          - prod
+        default: dev
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-approver
+  group: deploy-approver-${{ inputs.environment }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       id-token: write
