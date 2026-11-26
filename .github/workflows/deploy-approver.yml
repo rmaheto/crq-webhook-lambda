@@ -1,0 +1,70 @@
+name: Deploy approver Lambda
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/approver/**
+      - .github/workflows/deploy-approver.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-approver
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra/approver
+    env:
+      APPROVER_SECRET_ARN: ${{ vars.APPROVER_SECRET_ARN }}
+      APPROVER_SENDER_EMAIL: ${{ vars.APPROVER_SENDER_EMAIL }}
+      APPROVER_EMAIL: ${{ vars.APPROVER_EMAIL }}
+      PIPELINE_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: infra/approver/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Diff
+        run: npx cdk diff S3PipelineApprover
+
+      - name: Deploy
+        run: npx cdk deploy S3PipelineApprover --require-approval never --outputs-file outputs.json
+
+      - name: Summary
+        run: |
+          {
+            echo "### Approver Lambda deployed"
+            echo '```json'
+            cat outputs.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
