@@ -18,6 +18,11 @@ export interface ApproverStackProps extends StackProps {
   approverEmail: string;
   /** OIDC role the S3 pipeline uses; allowed to send the "notify" invoke */
   pipelineRoleArn: string;
+  /**
+   * SES configuration set applied to sends, either passed explicitly or set as
+   * the sender identity's default. SES authorizes ses:SendEmail against it too.
+   */
+  sesConfigurationSet?: string;
 }
 
 export class ApproverStack extends Stack {
@@ -57,12 +62,26 @@ export class ApproverStack extends Stack {
     // Read the GitHub token + signing key
     secret.grantRead(fn);
 
-    // Send the approval email from the verified identity
+    // Send the approval email. SES checks ses:SendEmail against every resource
+    // the send touches: the sender identity, the configuration set (including
+    // an identity's default set), and, while the account is in the SES
+    // sandbox, the recipient identity.
+    const sesIdentityArn = (email: string) =>
+      this.formatArn({ service: "ses", resource: "identity", resourceName: email });
     fn.addToRolePolicy(
       new iam.PolicyStatement({
         actions: ["ses:SendEmail"],
         resources: [
-          this.formatArn({ service: "ses", resource: "identity", resourceName: props.senderEmail }),
+          ...new Set([sesIdentityArn(props.senderEmail), sesIdentityArn(props.approverEmail)]),
+          ...(props.sesConfigurationSet
+            ? [
+                this.formatArn({
+                  service: "ses",
+                  resource: "configuration-set",
+                  resourceName: props.sesConfigurationSet,
+                }),
+              ]
+            : []),
         ],
       }),
     );

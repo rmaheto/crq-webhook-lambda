@@ -15,6 +15,8 @@ new ApproverStack(app, "S3PipelineApprover", {
   senderEmail: required("APPROVER_SENDER_EMAIL"),
   approverEmail: required("APPROVER_EMAIL"),
   pipelineRoleArn: required("PIPELINE_ROLE_ARN"),
+  // Default configuration set attached to the sender identity in SES
+  sesConfigurationSet: process.env.APPROVER_SES_CONFIGURATION_SET ?? "my-first-configuration-set",
   env: {
     account: process.env.CDK_DEFAULT_ACCOUNT,
     region: process.env.CDK_DEFAULT_REGION,
